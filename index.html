@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gathbandhan App — Rishte &amp; Unlock</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="gathbandhan-core.js"></script>
+</head>
+<body class="bg-[#FFFDF9] text-stone-800 min-h-screen">
+  <header class="bg-[#5E1128] text-white px-4 py-3.5 border-b border-amber-400/30">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <img src="logo.png" alt="Gathbandhan" class="w-10 h-10 rounded-xl bg-white object-cover" />
+        <div>
+          <p class="font-extrabold text-base leading-tight">Gathbandhan App</p>
+          <p id="offer-pill" class="text-[11px] text-amber-300 font-semibold"></p>
+        </div>
+      </div>
+      <a href="https://gathbandhan.site" class="text-xs font-bold px-3 py-2 rounded-xl bg-white/15">Website</a>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-8 space-y-8">
+    <!-- Step 1: Biodata + ID + ₹9 QR UTR -->
+    <section class="grid lg:grid-cols-2 gap-6">
+      <form id="profile-form" class="bg-white rounded-3xl border border-amber-200 p-6 space-y-3 shadow-sm">
+        <h1 class="text-xl font-extrabold text-[#8B1E3F]">1. Biodata &amp; Verification</h1>
+        <input id="f-name" required placeholder="Poora Naam" class="w-full px-3.5 py-2.5 border rounded-xl text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <input id="f-age" type="number" min="18" required placeholder="Age" class="px-3.5 py-2.5 border rounded-xl text-sm" />
+          <select id="f-gender" class="px-3.5 py-2.5 border rounded-xl text-sm">
+            <option value="Female">Female</option>
+            <option value="Male">Male</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <input id="f-samaj" required placeholder="Samaj (e.g. Sahu)" class="px-3.5 py-2.5 border rounded-xl text-sm" />
+          <input id="f-city" required placeholder="Shehar / Jila" class="px-3.5 py-2.5 border rounded-xl text-sm" />
+        </div>
+        <input id="f-edu" required placeholder="Education &amp; Occupation" class="w-full px-3.5 py-2.5 border rounded-xl text-sm" />
+        <input id="f-mobile" required placeholder="Mobile (Private — kabhi show nahi hoga)" class="w-full px-3.5 py-2.5 border rounded-xl text-sm" />
+        <label class="block text-xs font-bold text-stone-600">
+          ID Proof / Biodata Upload (Demo ref)
+          <input id="f-id" type="file" accept="image/*,.pdf" class="mt-1 block w-full text-xs" />
+        </label>
+        <button type="submit" class="w-full py-3 rounded-xl bg-[#8B1E3F] text-white font-extrabold text-sm cursor-pointer">
+          Save Biodata for Approval
+        </button>
+        <p id="save-msg" class="text-xs font-bold text-emerald-700 hidden"></p>
+      </form>
+
+      <div class="bg-white rounded-3xl border border-amber-200 p-6 space-y-4 shadow-sm">
+        <h2 class="text-xl font-extrabold text-[#8B1E3F]">2. ₹9 Early-Bird QR &amp; UTR</h2>
+        <p class="text-xs text-stone-600">Pehle 300 verified users ke liye ₹9 offer. QR scan karke 12-digit UTR submit karein.</p>
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <img src="payment-qr.png" alt="Gathbandhan Payment QR" class="w-40 h-40 rounded-2xl border-2 border-[#8B1E3F] object-contain bg-white p-1.5 shrink-0" />
+          <div class="space-y-2.5 w-full">
+            <input id="utr-profile-id" placeholder="Profile ID (e.g. GB-102)" class="w-full px-3.5 py-2.5 border rounded-xl text-sm" />
+            <input id="utr-code" maxlength="12" placeholder="12-digit UTR Number" class="w-full px-3.5 py-2.5 border rounded-xl text-sm" />
+            <button id="utr-btn" type="button" class="w-full py-2.5 rounded-xl bg-amber-400 text-[#4A081C] font-extrabold text-sm cursor-pointer">
+              Submit UTR for Verification
+            </button>
+            <p id="utr-msg" class="text-xs font-bold text-stone-700 hidden"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Verified Profiles (Mobile Strictly Hidden) -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xl font-extrabold text-[#8B1E3F]">Verified Profiles</h2>
+        <input id="filter-samaj" placeholder="Samaj filter..." class="px-3.5 py-2 border rounded-xl text-sm" />
+      </div>
+      <div id="profiles-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+  </main>
+
+  <script>
+    const core = window.GathbandhanCore;
+    let state = core.loadState();
+
+    function render() {
+      const unlocked = core.getUnlockedCount(state);
+      document.getElementById('offer-pill').textContent =
+        `₹${core.OFFER_PRICE} Offer: ${unlocked}/${core.OFFER_LIMIT} verified`;
+
+      const q = document.getElementById('filter-samaj').value.trim().toLowerCase();
+      const verified = state.profiles.filter(p => p.idVerified && p.utrVerified && (!q || p.samaj.toLowerCase().includes(q)));
+      const grid = document.getElementById('profiles-grid');
+      grid.innerHTML = verified.map(p => `
+        <article class="bg-white rounded-2xl border border-amber-200 p-4 space-y-2 shadow-sm">
+          <div class="flex items-center gap-3">
+            <img src="${p.photo || 'logo.png'}" alt="${p.name}" class="w-14 h-14 rounded-xl object-cover bg-stone-100" />
+            <div>
+              <p class="font-extrabold text-stone-900">${p.name} <span class="text-xs text-[#8B1E3F]">(${p.id})</span></p>
+              <p class="text-xs text-stone-500">${p.age} yrs • ${p.samaj} • ${p.city}</p>
+            </div>
+          </div>
+          <p class="text-xs text-stone-700">${p.education} — ${p.occupation}</p>
+          <p class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg inline-block">
+            🔒 Mobile: ${core.maskPhone()}
+          </p>
+        </article>
+      `).join('') || '<p class="text-sm text-stone-500">Koi verified profile match nahi hua.</p>';
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = 'GB-' + Math.floor(200 + Math.random() * 799);
+      const fileInput = document.getElementById('f-id');
+      state.profiles.push({
+        id,
+        name: document.getElementById('f-name').value.trim(),
+        age: Number(document.getElementById('f-age').value),
+        gender: document.getElementById('f-gender').value,
+        samaj: document.getElementById('f-samaj').value.trim(),
+        city: document.getElementById('f-city').value.trim(),
+        education: document.getElementById('f-edu').value.trim(),
+        occupation: 'Member',
+        mobile: document.getElementById('f-mobile').value.trim(),
+        idFile: fileInput.files[0]?.name || 'uploaded',
+        idVerified: false,
+        utrVerified: false,
+        utr: '',
+        photo: 'logo.png'
+      });
+      core.saveState(state);
+      e.target.reset();
+      const msg = document.getElementById('save-msg');
+      msg.textContent = `✓ Saved! Aapki Profile ID: ${id} (Admin verification pending)`;
+      msg.classList.remove('hidden');
+      document.getElementById('utr-profile-id').value = id;
+      render();
+    });
+
+    document.getElementById('utr-btn').addEventListener('click', () => {
+      const pid = document.getElementById('utr-profile-id').value.trim();
+      const utr = document.getElementById('utr-code').value.trim();
+      const msg = document.getElementById('utr-msg');
+      if (!/^\d{12}$/.test(utr)) {
+        msg.textContent = '⚠ Kripya sahi 12-digit UTR number dalein.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      const target = state.profiles.find(p => p.id === pid);
+      if (!target) {
+        msg.textContent = '⚠ Profile ID nahi mila. Pehle biodata save karein.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      target.utr = utr;
+      state.submissions.unshift({ id: pid, utr, time: new Date().toLocaleString() });
+      core.saveState(state);
+      msg.textContent = `✓ UTR ${utr} submit ho gaya. Admin approval ke baad profile unlock hogi.`;
+      msg.classList.remove('hidden');
+    });
+
+    document.getElementById('filter-samaj').addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
